@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Function Visualizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@8.13.8/dist/mermaid.min.js"></script>
+    <script src="functions.js"></script>
+</head>
+<body>
+    <h1>JS Function Visualizer</h1>
+    <label for="functionSelect">Choose a function:</label>
+    <select id="functionSelect">
+        <option value="">-- Select Function --</option>
+    </select>
+    <div id="mermaid-diagram"></div>
+    <script>
+function parseFunction(func) {
+  const functionString = func.toString();
+  const functionNameMatch = functionString.match(/function\s+([a-zA-Z0-9_]+)/);
+  const functionName = functionNameMatch ? functionNameMatch[1] : 'anonymous';
+  const paramsMatch = functionString.match(/\(([^)]+)\)/);
+  const params = paramsMatch ? paramsMatch[1].split(',').map(p => p.trim()) : [];
+  
+  const nodes = [];
+  const edges = [];
+  
+  // Add start node
+  nodes.push(`A["Start: ${functionName}(${params.join(', ')})"]`);
+  console.log(`Added start node: A["Start: ${functionName}(${params.join(', ')})"]`);
+  
+  // Parse conditionals and other statements
+  const lines = functionString.split('\n');
+  let nodeId = 'A';
+  let nextNodeId = 1;
+  
+  lines.forEach((line, index) => {
+    line = line.trim();
+    if (line.startsWith('if')) {
+      const conditionMatch = line.match(/if\s*\(([^)]+)\)/);
+      const condition = conditionMatch ? conditionMatch[1] : 'condition';
+      const decisionNodeId = `B${nextNodeId++}`;
+      nodes.push(`${decisionNodeId}{"Is ${condition.replace(/"/g, '')}?"}`);
+      edges.push(`${nodeId} --> ${decisionNodeId}`);
+      console.log(`Added decision node: ${decisionNodeId}{"Is ${condition.replace(/"/g, '')}?"}`);
+      console.log(`Added edge: ${nodeId} --> ${decisionNodeId}`);
+      
+      // Check the next line for a throw statement
+      const nextLine = lines[index + 1]?.trim();
+      if (nextLine && nextLine.startsWith('throw')) {
+        const errorMatch = nextLine.match(/throw\s+new\s+([a-zA-Z0-9_]+)\(([^)]+)\)/);
+        const errorType = errorMatch ? errorMatch[1] : 'Error';
+        const errorMessage = errorMatch ? errorMatch[2].replace(/"/g, '') : 'Error occurred';
+        const errorNodeId = `C${nextNodeId++}`;
+        nodes.push(`${errorNodeId}["Throw ${errorType}: ${errorMessage}"]`);
+        edges.push(`${decisionNodeId} -- No --> ${errorNodeId}`);
+        console.log(`Added error node: ${errorNodeId}["Throw ${errorType}: ${errorMessage}"]`);
+        console.log(`Added edge: ${decisionNodeId} -- No --> ${errorNodeId}`);
+      }
+      
+      // Update nodeId for Yes path
+      nodeId = decisionNodeId; // Update current node to decision node for Yes branch
+      
+    } else if (line.startsWith('return')) {
+      const returnValue = line.replace('return', '').trim();
+      const returnNodeId = `D${nextNodeId++}`;
+      nodes.push(`${returnNodeId}["Return ${returnValue.replace(/"/g, '')}"]`);
+      edges.push(`${nodeId} -- Yes --> ${returnNodeId}`);
+      console.log(`Added return node: ${returnNodeId}["Return ${returnValue.replace(/"/g, '')}"]`);
+      console.log(`Added edge: ${nodeId} -- Yes --> ${returnNodeId}`);
+      nodeId = returnNodeId; // Update current node to return node
+    }
+  });
+  
+  // Add end node
+  nodes.push(`E["End"]`);
+  edges.push(`${nodeId} --> E`);
+  console.log(`Added end node: E["End"]`);
+  console.log(`Added edge: ${nodeId} --> E`);
+  
+  return `graph TD\n${nodes.join('\n')}\n${edges.join('\n')}`;
+}
+
+// Populate dropdown with functions from functions.js
+function populateDropdown() {
+  const functionSelect = document.getElementById('functionSelect');
+  for (const functionName in window.MyFunctions) {
+    const option = document.createElement('option');
+    option.value = functionName;
+    option.text = functionName;
+    functionSelect.appendChild(option);
+  }
+}
+
+// Handle function selection
+document.getElementById('functionSelect').addEventListener('change', function() {
+  const selectedFunctionName = this.value;
+  if (selectedFunctionName) {
+    const selectedFunction = window.MyFunctions[selectedFunctionName];
+    const mermaidSyntax = parseFunction(selectedFunction);
+    console.log(mermaidSyntax);
+
+    const element = document.getElementById('mermaid-diagram');
+    try {
+        mermaid.mermaidAPI.render('theGraph', mermaidSyntax, function(svgCode) {
+            element.innerHTML = svgCode;
+            console.log("SVG Code:", svgCode);
+        });
+        console.log("Element after rendering:", element);
+        console.log("Diagram rendered");
+    } catch (error) {
+        console.error("Error rendering Mermaid diagram:", error);
+    }
+  }
+});
+
+// Populate the dropdown on page load
+populateDropdown();
+    </script>
+</body>
+</html>
